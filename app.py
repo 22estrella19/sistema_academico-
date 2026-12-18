@@ -1,111 +1,119 @@
 import os
-from flask import Flask, render_template, request, redirect, url_for
+
+from flask import Flask, jsonify, render_template, request
 
 app = Flask(__name__)
 
-# Almacena los estudiantes ingresados en memoria
-estudiantes = []
+ASISTENCIA_MINIMA = 75
 
 
-def evaluar_estudiante(nombre, apellido, nota_mc, nota_fc, asistencia, nota_recuperacion=None):
+def evaluar_estudiante(nota_mc, nota_fc, asistencia, nota_recuperacion=None):
+    """Aplica el algoritmo a un estudiante.
+
+    Devuelve un diccionario con:
+      - estado: "aprobado", "reprobado" o "recuperacion" (falta la nota de recuperación)
+      - mensaje: texto del resultado
+      - promedio: promedio del ciclo (None si reprobó por faltas)
+    """
+    # Paso 7: reprueba por faltas
+    if asistencia < ASISTENCIA_MINIMA:
+        return {"estado": "reprobado", "mensaje": "El estudiante reprueba por faltas", "promedio": None}
+
+    # Paso 8: calcular promedio del ciclo
     promedio_ciclo = (nota_mc + nota_fc) / 2
-    promedio_recuperacion = None
-    necesita_recuperacion = False
 
-    if asistencia < 75:
-        estado = "Reprobado"
-        mensaje = "El estudiante reprueba por faltas"
-    else:
-        if promedio_ciclo < 4:
-            estado = "Reprobado"
-            mensaje = "El estudiante reprueba por notas"
-        elif promedio_ciclo >= 7:
-            estado = "Aprobado"
-            mensaje = "El estudiante aprueba con las notas de medio ciclo y fin de ciclo"
-        else:
-            necesita_recuperacion = True
-            if nota_recuperacion is None:
-                estado = "Recuperación"
-                mensaje = "El estudiante debe dar la prueba de recuperacion"
-            else:
-                promedio_recuperacion = (promedio_ciclo + nota_recuperacion) / 2
-                if promedio_recuperacion >= 7:
-                    estado = "Aprobado"
-                    mensaje = "El estudiante aprueba con el examen de recuperacion"
-                else:
-                    estado = "Reprobado"
-                    mensaje = "El estudiante reprueba por notas con el examen de recuperacion"
+    if promedio_ciclo < 4:
+        return {"estado": "reprobado", "mensaje": "El estudiante reprueba por notas", "promedio": promedio_ciclo}
 
+    if promedio_ciclo >= 7:
+        return {
+            "estado": "aprobado",
+            "mensaje": "El estudiante aprueba con las notas de medio ciclo y fin de ciclo",
+            "promedio": promedio_ciclo,
+        }
+
+    # Promedio entre 4 y menor a 7: prueba de recuperación
+    if nota_recuperacion is None:
+        return {
+            "estado": "recuperacion",
+            "mensaje": "El estudiante debe dar la prueba de recuperacion",
+            "promedio": promedio_ciclo,
+        }
+
+    promedio_recuperacion = (promedio_ciclo + nota_recuperacion) / 2
+    if promedio_recuperacion >= 7:
+        return {
+            "estado": "aprobado",
+            "mensaje": "El estudiante aprueba con el examen de recuperacion",
+            "promedio": promedio_ciclo,
+        }
     return {
-        "nombre": nombre,
-        "apellido": apellido,
-        "nota_mc": round(nota_mc, 2),
-        "nota_fc": round(nota_fc, 2),
-        "asistencia": round(asistencia, 2),
-        "promedio_ciclo": round(promedio_ciclo, 2),
-        "nota_recuperacion": round(nota_recuperacion, 2) if nota_recuperacion is not None else "-",
-        "promedio_recuperacion": round(promedio_recuperacion, 2) if promedio_recuperacion is not None else "-",
-        "necesita_recuperacion": necesita_recuperacion,
-        "estado": estado,
-        "mensaje": mensaje,
+        "estado": "reprobado",
+        "mensaje": "El estudiante reprueba por notas con el examen de recuperacion",
+        "promedio": promedio_ciclo,
     }
 
 
-@app.route("/", methods=["GET", "POST"])
+def leer_numero(datos, campo, minimo, maximo, etiqueta):
+    valor = datos.get(campo)
+    if valor is None or str(valor).strip() == "":
+        raise ValueError(f"Ingresa {etiqueta}.")
+    try:
+        numero = float(str(valor).replace(",", "."))
+    except ValueError:
+        raise ValueError(f"{etiqueta[0].upper() + etiqueta[1:]} debe ser un número.")
+    if not (minimo <= numero <= maximo):
+        raise ValueError(f"{etiqueta[0].upper() + etiqueta[1:]} debe estar entre {minimo:g} y {maximo:g}.")
+    return numero
+
+
+@app.route("/")
 def index():
-    error = None
+    return render_template("index.html")
 
-    if request.method == "POST":
-        accion = request.form.get("accion")
 
-        if accion == "limpiar":
-            estudiantes.clear()
-            return redirect(url_for("index"))
+@app.route("/api/evaluar", methods=["POST"])
+def api_evaluar():
+    datos = request.get_json(silent=True) or {}
+    try:
+        nombre = str(datos.get("nombre", "")).strip()
+        apellido = str(datos.get("apellido", "")).strip()
+        if not nombre or not apellido:
+            raise ValueError("Ingresa el nombre y el apellido del estudiante.")
 
-        nombre = request.form.get("nombre", "").strip()
-        apellido = request.form.get("apellido", "").strip()
-        nota_mc_str = request.form.get("nota_mc", "").strip()
-        nota_fc_str = request.form.get("nota_fc", "").strip()
-        asistencia_str = request.form.get("asistencia", "").strip()
-        nota_rec_str = request.form.get("nota_recuperacion", "").strip()
+        nota_mc = leer_numero(datos, "nota_mc", 0, 10, "la nota de medio ciclo")
+        nota_fc = leer_numero(datos, "nota_fc", 0, 10, "la nota de fin de ciclo")
+        asistencia = leer_numero(datos, "asistencia", 0, 100, "el puntaje de asistencia")
 
-        try:
-            nota_mc = float(nota_mc_str)
-            nota_fc = float(nota_fc_str)
-            asistencia = float(asistencia_str)
-            nota_recuperacion = float(nota_rec_str) if nota_rec_str != "" else None
+        nota_rec = None
+        crudo = datos.get("nota_recuperacion")
+        if crudo is not None and str(crudo).strip() != "":
+            nota_rec = leer_numero(datos, "nota_recuperacion", 0, 10, "la nota de recuperación")
 
-            if not (0 <= asistencia <= 100):
-                error = "Puntaje inválido. La asistencia debe estar entre 0 y 100."
-            elif not (0 <= nota_mc <= 10) or not (0 <= nota_fc <= 10):
-                error = "Las notas de medio ciclo y fin de ciclo deben estar entre 0 y 10."
-            elif nota_recuperacion is not None and not (0 <= nota_recuperacion <= 10):
-                error = "La nota de recuperación debe estar entre 0 y 10."
-            else:
-                resultado = evaluar_estudiante(
-                    nombre, apellido, nota_mc, nota_fc, asistencia, nota_recuperacion
-                )
-                estudiantes.append(resultado)
-                return redirect(url_for("index"))
-        except ValueError:
-            error = "Por favor, ingresa valores numéricos válidos en las notas y la asistencia."
+        resultado = evaluar_estudiante(nota_mc, nota_fc, asistencia, nota_rec)
+    except ValueError as error:
+        return jsonify({"ok": False, "error": str(error)}), 400
 
-    total_estudiantes = len(estudiantes)
-    aprobados = sum(1 for e in estudiantes if e["estado"] == "Aprobado")
-    reprobados = sum(1 for e in estudiantes if e["estado"] == "Reprobado")
-    en_recuperacion = sum(1 for e in estudiantes if e["estado"] == "Recuperación")
+    if resultado["estado"] == "recuperacion":
+        return jsonify({
+            "ok": False,
+            "requiere_recuperacion": True,
+            "error": "El estudiante debe dar la prueba de recuperacion. Ingresa la nota de recuperación.",
+            "promedio": resultado["promedio"],
+        }), 200
 
-    return render_template(
-        "index.html",
-        estudiantes=estudiantes,
-        total_estudiantes=total_estudiantes,
-        aprobados=aprobados,
-        reprobados=reprobados,
-        en_recuperacion=en_recuperacion,
-        error=error,
-    )
+    return jsonify({
+        "ok": True,
+        "nombre": nombre,
+        "apellido": apellido,
+        "nota_mc": nota_mc,
+        "nota_fc": nota_fc,
+        "asistencia": asistencia,
+        "nota_recuperacion": nota_rec,
+        **resultado,
+    })
 
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 5000))
-    app.run(host="0.0.0.0", port=port, debug=False)
+    puerto = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=puerto)
