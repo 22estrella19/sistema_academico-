@@ -72,9 +72,9 @@ def index():
     return render_template("index.html",en_recuperacion =0) 
 
 
-@app.route("/api/evaluar", methods=["GET,POST"] 
+@app.route("/api/evaluar", methods=["GET,POST"])
 def api_evaluar():
-    datos = request.get_json(silent=True) or {}
+    datos = request.get_json(silent=True) or {} 
     try:
         nombre = str(datos.get("nombre", "")).strip()
         apellido = str(datos.get("apellido", "")).strip()
