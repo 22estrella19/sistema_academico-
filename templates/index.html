@@ -1,270 +1,393 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Estado Académico</title>
 
-<title>Sistema de Estado Académico</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
 
-<style>
-body {
-    font-family: Arial, sans-serif;
-    background: #eef2f5;
-    margin: 0;
-    padding: 30px;
-}
+        body {
+            font-family: Arial, sans-serif;
+            background: #eef2f5;
+            margin: 0;
+            padding: 30px;
+        }
 
-.contenedor {
-    max-width: 1300px;
-    margin: auto;
-    background: white;
-    padding: 40px;
-    border-radius: 18px;
-    box-shadow: 0 5px 15px #0002;
-}
+        .container {
+            max-width: 1400px;
+            margin: auto;
+            background: white;
+            padding: 35px;
+            border-radius: 18px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.10);
+        }
 
-h1, h2 {
-    text-align: center;
-    color: #294b68;
-}
+        h1, h2 {
+            text-align: center;
+            color: #294b68;
+        }
 
-.subtitulo {
-    text-align: center;
-    font-size: 20px;
-}
+        h1 {
+            font-size: 36px;
+        }
 
-.formulario {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 20px;
-}
+        .subtitulo {
+            text-align: center;
+            font-size: 19px;
+            margin-bottom: 30px;
+        }
 
-label {
-    font-weight: bold;
-    font-size: 18px;
-}
+        .formulario {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
 
-input {
-    width: 100%;
-    padding: 16px;
-    margin-top: 10px;
-    box-sizing: border-box;
-    border: 1px solid #ccc;
-    border-radius: 10px;
-    font-size: 16px;
-}
+        label {
+            font-weight: bold;
+            font-size: 18px;
+            color: #333;
+            display: block;
+            margin-bottom: 10px;
+        }
 
-button {
-    width: 100%;
-    padding: 17px;
-    border: none;
-    border-radius: 9px;
-    color: white;
-    font-weight: bold;
-    font-size: 16px;
-    cursor: pointer;
-    margin-top: 20px;
-}
+        input {
+            width: 100%;
+            padding: 15px;
+            border: 1px solid #ccc;
+            border-radius: 10px;
+            font-size: 16px;
+        }
 
-.agregar {
-    background: #28699b;
-}
+        button {
+            border: none;
+            padding: 15px;
+            border-radius: 9px;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
 
-.finalizar {
-    background: #21865d;
-}
+        .agregar {
+            width: 100%;
+            background: #306b9d;
+            margin-top: 22px;
+        }
 
-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-top: 30px;
-}
+        .agregar:hover {
+            background: #245477;
+        }
 
-th {
-    background: #28699b;
-    color: white;
-}
+        .finalizar {
+            width: 100%;
+            background: #21865b;
+            margin-top: 25px;
+        }
 
-th, td {
-    padding: 17px;
-    border: 1px solid #ddd;
-    text-align: center;
-}
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 25px;
+        }
 
-.mensaje {
-    text-align: center;
-    margin-top: 15px;
-    font-weight: bold;
-}
+        th {
+            background: #306b9d;
+            color: white;
+            padding: 17px 10px;
+        }
 
-@media(max-width: 650px) {
-    .formulario {
-        grid-template-columns: 1fr;
-    }
+        td {
+            text-align: center;
+            padding: 15px 10px;
+            border: 1px solid #ddd;
+        }
 
-    .contenedor {
-        padding: 15px;
-        overflow-x: auto;
-    }
-}
-</style>
+        .aprobado {
+            color: #16834e;
+            font-weight: bold;
+        }
+
+        .recuperacion {
+            color: #d18a15;
+            font-weight: bold;
+        }
+
+        .reprobado {
+            color: #d13b3b;
+            font-weight: bold;
+        }
+
+        .resumen {
+            display: none;
+            margin-top: 25px;
+            padding: 20px;
+            background: #eaf3fa;
+            border-radius: 10px;
+        }
+
+        .resumen p {
+            font-size: 18px;
+        }
+
+        @media(max-width: 750px) {
+            .formulario {
+                grid-template-columns: 1fr;
+            }
+
+            .container {
+                padding: 18px;
+                overflow-x: auto;
+            }
+
+            table {
+                min-width: 750px;
+            }
+        }
+    </style>
 </head>
 
 <body>
 
-<div class="contenedor">
+<div class="container">
 
-<h1>SISTEMA DE ESTADO ACADÉMICO</h1>
+    <h1>SISTEMA DE ESTADO ACADÉMICO</h1>
 
-<p class="subtitulo">
-Registro y seguimiento del rendimiento estudiantil
-</p>
+    <p class="subtitulo">
+        Registro y seguimiento del rendimiento estudiantil
+    </p>
 
-<h2>Registro de estudiantes</h2>
+    <h2>Registro de estudiantes</h2>
 
-<div class="formulario">
+    <div class="formulario">
 
-<div>
-<label>Nombre del estudiante:</label>
-<input type="text" id="nombre" placeholder="Ingrese el nombre">
-</div>
+        <div>
+            <label>Nombre del estudiante:</label>
+            <input type="text" id="nombre"
+                   placeholder="Ingrese el nombre">
+        </div>
 
-<div>
-<label>Apellido del estudiante:</label>
-<input type="text" id="apellido" placeholder="Ingrese el apellido">
-</div>
+        <div>
+            <label>Apellido del estudiante:</label>
+            <input type="text" id="apellido"
+                   placeholder="Ingrese el apellido">
+        </div>
 
-<div>
-<label>Promedio:</label>
-<input type="number" id="promedio" min="0" max="10" step="0.01" placeholder="Ejemplo: 8">
-</div>
+        <div>
+            <label>Nota de medio ciclo:</label>
+            <input type="number" id="medio"
+                   placeholder="Ejemplo: 8"
+                   min="0" max="10" step="0.01">
+        </div>
 
-<div>
-<label>Asistencia (%):</label>
-<input type="number" id="asistencia" min="0" max="100" placeholder="Ejemplo: 90">
-</div>
+        <div>
+            <label>Promedio:</label>
+            <input type="number" id="promedio"
+                   placeholder="Ejemplo: 8"
+                   min="0" max="10" step="0.01">
+        </div>
 
-</div>
+        <div>
+            <label>Asistencia (%):</label>
+            <input type="number" id="asistencia"
+                   placeholder="Ejemplo: 90"
+                   min="0" max="100" step="0.01">
+        </div>
 
-<button class="agregar" onclick="agregarEstudiante()">
-Agregar estudiante
-</button>
+    </div>
 
-<p class="mensaje" id="mensaje"></p>
+    <button class="agregar" onclick="agregarEstudiante()">
+        AGREGAR ESTUDIANTE
+    </button>
 
-<h2>Lista de estudiantes</h2>
+    <h2>Lista de estudiantes</h2>
 
-<table>
-<thead>
-<tr>
-<th>N.º</th>
-<th>Nombre</th>
-<th>Apellido</th>
-<th>Promedio</th>
-<th>Asistencia</th>
-<th>Estado</th>
-</tr>
-</thead>
+    <table>
+        <thead>
+            <tr>
+                <th>N.º</th>
+                <th>Nombre</th>
+                <th>Apellido</th>
+                <th>Nota medio ciclo</th>
+                <th>Promedio</th>
+                <th>Asistencia</th>
+                <th>Estado</th>
+            </tr>
+        </thead>
 
-<tbody id="lista"></tbody>
-</table>
+        <tbody id="listaEstudiantes">
+        </tbody>
+    </table>
 
-<button class="finalizar" onclick="finalizarRegistro()">
-FINALIZAR REGISTRO
-</button>
+    <button class="finalizar" onclick="finalizarRegistro()">
+        FINALIZAR REGISTRO
+    </button>
 
-<div id="resumen"></div>
+    <div class="resumen" id="resumen">
+
+        <h2>RESULTADOS FINALES</h2>
+
+        <p id="total"></p>
+        <p id="aprobados"></p>
+        <p id="recuperacion"></p>
+        <p id="reprobados"></p>
+
+    </div>
 
 </div>
 
 <script>
 
-async function agregarEstudiante() {
+    let estudiantes = [];
 
-    const nombre = document.getElementById("nombre").value.trim();
-    const apellido = document.getElementById("apellido").value.trim();
-    const promedio = document.getElementById("promedio").value;
-    const asistencia = document.getElementById("asistencia").value;
+    function agregarEstudiante() {
 
-    if (!nombre || !apellido || promedio === "" || asistencia === "") {
-        alert("Complete todos los campos.");
-        return;
+        let nombre = document.getElementById("nombre").value.trim();
+        let apellido = document.getElementById("apellido").value.trim();
+
+        let medio = document.getElementById("medio").value;
+        let promedio = document.getElementById("promedio").value;
+        let asistencia = document.getElementById("asistencia").value;
+
+        if (nombre === "" || apellido === "" ||
+            medio === "" || promedio === "" || asistencia === "") {
+
+            alert("Por favor, complete todos los campos.");
+            return;
+        }
+
+        medio = Number(medio);
+        promedio = Number(promedio);
+        asistencia = Number(asistencia);
+
+        if (medio < 0 || medio > 10 ||
+            promedio < 0 || promedio > 10 ||
+            asistencia < 0 || asistencia > 100) {
+
+            alert("Ingrese notas entre 0 y 10 y asistencia entre 0 y 100.");
+            return;
+        }
+
+        let estado;
+
+        if (asistencia < 75) {
+            estado = "Reprobado";
+        }
+        else if (promedio >= 7) {
+            estado = "Aprobado";
+        }
+        else if (promedio >= 4) {
+            estado = "Recuperación";
+        }
+        else {
+            estado = "Reprobado";
+        }
+
+        let estudiante = {
+            nombre: nombre,
+            apellido: apellido,
+            medio: medio,
+            promedio: promedio,
+            asistencia: asistencia,
+            estado: estado
+        };
+
+        estudiantes.push(estudiante);
+
+        mostrarEstudiantes();
+
+        document.getElementById("nombre").value = "";
+        document.getElementById("apellido").value = "";
+        document.getElementById("medio").value = "";
+        document.getElementById("promedio").value = "";
+        document.getElementById("asistencia").value = "";
+
+        document.getElementById("nombre").focus();
+
+        document.getElementById("resumen").style.display = "none";
     }
 
-    const respuesta = await fetch("/agregar", {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-            nombre,
-            apellido,
-            promedio,
-            asistencia
-        })
-    });
+    function mostrarEstudiantes() {
 
-    const datos = await respuesta.json();
+        let tabla = document.getElementById("listaEstudiantes");
 
-    if (!respuesta.ok) {
-        alert(datos.error);
-        return;
+        tabla.innerHTML = "";
+
+        estudiantes.forEach((estudiante, index) => {
+
+            let clase = "";
+
+            if (estudiante.estado === "Aprobado") {
+                clase = "aprobado";
+            }
+            else if (estudiante.estado === "Recuperación") {
+                clase = "recuperacion";
+            }
+            else {
+                clase = "reprobado";
+            }
+
+            tabla.innerHTML += `
+                <tr>
+                    <td>${index + 1}</td>
+                    <td>${estudiante.nombre}</td>
+                    <td>${estudiante.apellido}</td>
+                    <td>${estudiante.medio}</td>
+                    <td>${estudiante.promedio}</td>
+                    <td>${estudiante.asistencia}%</td>
+                    <td class="${clase}">${estudiante.estado}</td>
+                </tr>
+            `;
+        });
     }
 
-    mostrarEstudiante(datos.estudiante);
+    function finalizarRegistro() {
 
-    document.getElementById("mensaje").textContent =
-        "Estudiante agregado correctamente.";
+        if (estudiantes.length === 0) {
+            alert("Primero debe registrar al menos un estudiante.");
+            return;
+        }
 
-    document.getElementById("nombre").value = "";
-    document.getElementById("apellido").value = "";
-    document.getElementById("promedio").value = "";
-    document.getElementById("asistencia").value = "";
+        let aprobados = 0;
+        let recuperacion = 0;
+        let reprobados = 0;
 
-    document.getElementById("nombre").focus();
-}
+        estudiantes.forEach(estudiante => {
 
+            if (estudiante.estado === "Aprobado") {
+                aprobados++;
+            }
+            else if (estudiante.estado === "Recuperación") {
+                recuperacion++;
+            }
+            else {
+                reprobados++;
+            }
 
-function mostrarEstudiante(e) {
+        });
 
-    const fila = document.createElement("tr");
+        document.getElementById("total").innerHTML =
+            "Total de estudiantes: " + estudiantes.length;
 
-    [
-        e.numero,
-        e.nombre,
-        e.apellido,
-        e.promedio,
-        e.asistencia + "%",
-        e.estado
-    ].forEach(valor => {
-        const celda = document.createElement("td");
-        celda.textContent = valor;
-        fila.appendChild(celda);
-    });
+        document.getElementById("aprobados").innerHTML =
+            "Estudiantes aprobados: " + aprobados;
 
-    document.getElementById("lista").appendChild(fila);
-}
+        document.getElementById("recuperacion").innerHTML =
+            "Estudiantes en recuperación: " + recuperacion;
 
+        document.getElementById("reprobados").innerHTML =
+            "Estudiantes reprobados: " + reprobados;
 
-async function finalizarRegistro() {
+        document.getElementById("resumen").style.display = "block";
 
-    const respuesta = await fetch("/finalizar");
-    const datos = await respuesta.json();
-
-    if (datos.total === 0) {
-        alert("No hay estudiantes registrados.");
-        return;
+        document.getElementById("resumen").scrollIntoView({
+            behavior: "smooth"
+        });
     }
-
-    document.getElementById("resumen").innerHTML = `
-        <h2>RESUMEN FINAL</h2>
-        <p>Total de estudiantes: ${datos.total}</p>
-        <p>Aprobados: ${datos.aprobados}</p>
-        <p>Reprobados: ${datos.reprobados}</p>
-        <p>En recuperación: ${datos.recuperacion}</p>
-    `;
-
-}
 
 </script>
 
