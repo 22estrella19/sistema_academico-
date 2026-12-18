@@ -340,7 +340,7 @@ index.html <!DOCTYPE html>
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem;">
                 <h2 style="margin-bottom: 0;">Resultados de estudiantes ingresados</h2>
                 {% if estudiantes %}
-                <form method="POST" action="/">
+                <form method="POST" action="/api/evaluar">
                     <button type="submit" name="accion" value="limpiar" class="btn-secondary">
                         Limpiar lista
                     </button>
