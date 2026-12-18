@@ -69,7 +69,7 @@ def leer_numero(datos, campo, minimo, maximo, etiqueta):
 
 @app.route("/")
 def index():
-    return render_template("index.html")
+    return render_template("index.html",en recuperecion=0) 
 
 
 @app.route("/api/evaluar", methods=["POST"])
