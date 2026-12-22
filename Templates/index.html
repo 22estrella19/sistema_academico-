@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Sistema Académico</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 28px 16px;
+            font-family: Arial, sans-serif;
+            background: #f1f5fb;
+            color: #243247;
+        }
+
+        main {
+            max-width: 1050px;
+            margin: auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: #174a83;
+        }
+
+        .panel {
+            background: white;
+            padding: 22px;
+            margin: 18px 0;
+            border-radius: 12px;
+            box-shadow: 0 3px 14px #19385b12;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fit, minmax(190px, 1fr));
+            gap: 14px;
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+
+        input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+        }
+
+        button {
+            margin-top: 16px;
+            border: 0;
+            border-radius: 7px;
+            padding: 11px 20px;
+            background: #1764a5;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fit, minmax(150px, 1fr));
+            gap: 12px;
+        }
+
+        .stat {
+            background: #eaf2fb;
+            padding: 16px;
+            border-radius: 9px;
+            text-align: center;
+        }
+
+        .stat strong {
+            display: block;
+            font-size: 25px;
+            color: #174a83;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 850px;
+        }
+
+        th, td {
+            padding: 10px;
+            border-bottom: 1px solid #e2e8f0;
+            text-align: left;
+        }
+
+        th {
+            background: #eaf2fb;
+            color: #174a83;
+        }
+
+        .success {
+            color: #176b3a;
+            background: #e8f7ed;
+            padding: 10px;
+            border-radius: 7px;
+        }
+
+        .error {
+            color: #9b2525;
+            background: #fdecec;
+            padding: 10px;
+            border-radius: 7px;
+        }
+
+        .hint {
+            color: #526174;
+            font-size: 13px;
+        }
+    </style>
+</head>
+
+<body>
+
+<main>
+
+    <h1>Sistema Académico</h1>
+
+    <section class="panel">
+
+        <h2>Registrar estudiante</h2>
+
+        <p class="hint">
+            Ingresa las notas sobre 10 y la asistencia en porcentaje.
+        </p>
+
+        {% if error %}
+            <p class="error">{{ error }}</p>
+        {% endif %}
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <p class="{{ category }}">{{ message }}</p>
+            {% endfor %}
+        {% endwith %}
+
+        <form action="{{ url_for('agregar') }}"
+              method="post"
+              id="studentForm">
+
+            <div class="form-grid">
+
+                <div>
+                    <label for="nombre">Nombre</label>
+                    <input id="nombre"
+                           name="nombre"
+                           required>
+                </div>
+
+                <div>
+                    <label for="apellido">Apellido</label>
+                    <input id="apellido"
+                           name="apellido"
+                           required>
+                </div>
+
+                <div>
+                    <label for="nota_mc">Nota medio ciclo</label>
+                    <input id="nota_mc"
+                           name="nota_mc"
+                           type="number"
+                           min="0"
+                           max="10"
+                           step="0.01"
+                           required>
+                </div>
+
+                <div>
+                    <label for="nota_fc">Nota fin de ciclo</label>
+                    <input id="nota_fc"
+                           name="nota_fc"
+                           type="number"
+                           min="0"
+                           max="10"
+                           step="0.01"
+                           required>
+                </div>
+
+                <div>
+                    <label for="asistencia">Asistencia (%)</label>
+                    <input id="asistencia"
+                           name="asistencia"
+                           type="number"
+                           min="0"
+                           max="100"
+                           step="0.01"
+                           required>
+                </div>
+
+                <div id="recoveryField" hidden>
+                    <label for="nota_recuperacion">
+                        Nota de recuperación
+                    </label>
+
+                    <input id="nota_recuperacion"
+                           name="nota_recuperacion"
+                           type="number"
+                           min="0"
+                           max="10"
+                           step="0.01">
+                </div>
+
+            </div>
+
+            <button type="submit">
+                Guardar estudiante
+            </button>
+
+        </form>
+
+    </section>
+
+
+    <section class="panel">
+
+        <h2>Resumen general</h2>
+
+        <div class="stats">
+
+            <div class="stat">
+                <strong>{{ total }}</strong>
+                Total estudiantes
+            </div>
+
+            <div class="stat">
+                <strong>{{ aprobados }}</strong>
+                Aprobados
+            </div>
+
+            <div class="stat">
+                <strong>{{ reprobados }}</strong>
+                Reprobados
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <section class="panel">
+
+        <h2>Estudiantes registrados</h2>
+
+        <div class="table-wrap">
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>Nombre</th>
+                        <th>Apellido</th>
+                        <th>Medio ciclo</th>
+                        <th>Fin de ciclo</th>
+                        <th>Asistencia</th>
+                        <th>Promedio</th>
+                        <th>Recuperación</th>
+                        <th>Prom. recuperación</th>
+                        <th>Resultado</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for e in estudiantes %}
+
+                    <tr>
+                        <td>{{ e.nombre }}</td>
+                        <td>{{ e.apellido }}</td>
+
+                        <td>
+                            {{ "%.2f"|format(e.nota_mc) }}
+                        </td>
+
+                        <td>
+                            {{ "%.2f"|format(e.nota_fc) }}
+                        </td>
+
+                        <td>
+                            {{ "%.1f"|format(e.asistencia) }}%
+                        </td>
+
+                        <td>
+                            {{ "%.2f"|format(e.promedio_ciclo) }}
+                        </td>
+
+                        <td>
+                            {{ "%.2f"|format(e.nota_recuperacion)
+                            if e.nota_recuperacion is not none
+                            else "—" }}
+                        </td>
+
+                        <td>
+                            {{ "%.2f"|format(e.promedio_recuperacion)
+                            if e.promedio_recuperacion is not none
+                            else "—" }}
+                        </td>
+
+                        <td>{{ e.estado }}</td>
+                    </tr>
+
+                    {% else %}
+
+                    <tr>
+                        <td colspan="9">
+                            Todavía no hay estudiantes registrados.
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </section>
+
+</main>
+
+
+<script>
+
+const mc = document.getElementById("nota_mc");
+const fc = document.getElementById("nota_fc");
+
+const attendance = document.getElementById("asistencia");
+
+const recoveryField =
+    document.getElementById("recoveryField");
+
+const recoveryInput =
+    document.getElementById("nota_recuperacion");
+
+
+function updateRecovery() {
+
+    const asistencia = Number(attendance.value);
+
+    const promedio =
+        (Number(mc.value) + Number(fc.value)) / 2;
+
+    const mostrar =
+        mc.value !== "" &&
+        fc.value !== "" &&
+        attendance.value !== "" &&
+        asistencia >= 75 &&
+        promedio >= 4 &&
+        promedio < 7;
+
+    recoveryField.hidden = !mostrar;
+
+    recoveryInput.required = mostrar;
+}
+
+
+[mc, fc, attendance].forEach(element => {
+    element.addEventListener("input", updateRecovery);
+});
+
+</script>
+
+</body>
+</html>
