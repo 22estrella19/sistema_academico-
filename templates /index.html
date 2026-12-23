@@ -6,7 +6,7 @@
   <title>Sistema Académico ESPOCH</title>
   <style>
     :root { --navy:#17365d; --blue:#245b91; --bg:#f3f6fa; --ink:#233044; }
-    * { box-sizing:border-box; }
+    *, *::before, *::after { box-sizing:border-box; }
     body { margin:0; font-family:Arial, sans-serif; background:var(--bg); color:var(--ink); }
     header { background:linear-gradient(120deg,var(--navy),var(--blue)); color:white; padding:28px 18px; text-align:center; }
     header h1 { margin:0 0 8px; font-size:clamp(1.5rem,4vw,2.2rem); }
@@ -47,7 +47,12 @@
 <main>
   <section class="panel">
     <h2>Registrar estudiante</h2>
-    {% if error %}<div class="message error"><strong>No se pudo cargar el sistema:</strong> {{ error }}<br>Verifique las variables de entorno de Turso en Render.</div>{% endif %}
+    {% if error %}
+      <div class="message error">
+        <strong>No se pudo cargar el sistema:</strong> {{ error }}<br>
+        Verifique las variables de entorno de Turso en Render.
+      </div>
+    {% endif %}
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% for category, message in messages %}
         <div class="message {{ category }}">{{ message }}</div>
@@ -81,10 +86,11 @@
     </form>
   </section>
 
+  {% set lista_estudiantes = estudiantes | default([]) %}
   <section class="summary">
-    <div class="stat"><span>Total de estudiantes</span><strong>{{ total }}</strong></div>
-    <div class="stat"><span>Estudiantes aprobados</span><strong>{{ aprobados }}</strong></div>
-    <div class="stat"><span>Estudiantes reprobados</span><strong>{{ reprobados }}</strong></div>
+    <div class="stat"><span>Total de estudiantes</span><strong>{{ total | default(0) }}</strong></div>
+    <div class="stat"><span>Estudiantes aprobados</span><strong>{{ aprobados | default(0) }}</strong></div>
+    <div class="stat"><span>Estudiantes reprobados</span><strong>{{ reprobados | default(0) }}</strong></div>
   </section>
 
   <section class="panel">
@@ -99,16 +105,22 @@
           </tr>
         </thead>
         <tbody>
-          {% for e in estudiantes %}
+          {% for e in lista_estudiantes %}
           <tr>
-            <td>{{ e.nombre }}</td>
-            <td>{{ "%.2f"|format(e.medio_ciclo) }}</td>
-            <td>{{ "%.2f"|format(e.fin_ciclo) }}</td>
-            <td>{{ "%.2f"|format(e.asistencia) }}%</td>
-            <td>{% if e.recuperacion is not none %}{{ "%.2f"|format(e.recuperacion) }}{% else %}—{% endif %}</td>
-            <td>{{ "%.2f"|format(e.promedio) }}</td>
-            <td>{{ e.resultado }}</td>
-            <td>{% if e.aprobado == 1 %}<span class="status ok">Aprobado</span>{% else %}<span class="status no">Reprobado</span>{% endif %}</td>
+            <td>{{ e.nombre | default("—") }}</td>
+            <td>{% if e.medio_ciclo is not none %}{{ "%.2f"|format(e.medio_ciclo | float) }}{% else %}—{% endif %}</td>
+            <td>{% if e.fin_ciclo is not none %}{{ "%.2f"|format(e.fin_ciclo | float) }}{% else %}—{% endif %}</td>
+            <td>{% if e.asistencia is not none %}{{ "%.2f"|format(e.asistencia | float) }}%{% else %}—{% endif %}</td>
+            <td>{% if e.recuperacion is not none %}{{ "%.2f"|format(e.recuperacion | float) }}{% else %}—{% endif %}</td>
+            <td>{% if e.promedio is not none %}{{ "%.2f"|format(e.promedio | float) }}{% else %}—{% endif %}</td>
+            <td>{{ e.resultado | default("—") }}</td>
+            <td>
+              {% if e.aprobado == 1 %}
+                <span class="status ok">Aprobado</span>
+              {% else %}
+                <span class="status no">Reprobado</span>
+              {% endif %}
+            </td>
           </tr>
           {% else %}
           <tr><td colspan="8" class="empty">Todavía no hay estudiantes registrados.</td></tr>
@@ -120,4 +132,3 @@
 </main>
 </body>
 </html>
-
