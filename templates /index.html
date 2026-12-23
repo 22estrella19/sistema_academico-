@@ -1,148 +1,123 @@
-import os
-from flask import Flask, render_template, request, redirect, url_for, flash
-import libsql
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistema Académico ESPOCH</title>
+  <style>
+    :root { --navy:#17365d; --blue:#245b91; --bg:#f3f6fa; --ink:#233044; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Arial, sans-serif; background:var(--bg); color:var(--ink); }
+    header { background:linear-gradient(120deg,var(--navy),var(--blue)); color:white; padding:28px 18px; text-align:center; }
+    header h1 { margin:0 0 8px; font-size:clamp(1.5rem,4vw,2.2rem); }
+    header p { margin:0; opacity:.9; }
+    main { width:min(1100px,94%); margin:26px auto 50px; }
+    .panel { background:white; padding:22px; border-radius:14px; box-shadow:0 5px 20px #17365d12; margin-bottom:22px; }
+    h2 { color:var(--navy); margin-top:0; }
+    .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:15px; }
+    label { display:block; font-weight:600; margin-bottom:6px; }
+    input { width:100%; padding:11px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:1rem; }
+    input:focus { outline:2px solid #9bc4ed; border-color:var(--blue); }
+    button { margin-top:18px; padding:12px 20px; border:0; border-radius:8px; background:var(--blue); color:white; font-weight:700; cursor:pointer; }
+    button:hover { background:var(--navy); }
+    .hint { color:#64748b; font-size:.9rem; margin:12px 0 0; }
+    .summary { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:22px; }
+    .stat { background:white; border-radius:12px; padding:18px; box-shadow:0 5px 20px #17365d12; }
+    .stat span { display:block; color:#64748b; font-size:.9rem; }
+    .stat strong { display:block; font-size:1.8rem; margin-top:5px; color:var(--navy); }
+    .table-wrap { overflow-x:auto; }
+    table { border-collapse:collapse; width:100%; min-width:850px; }
+    th,td { padding:11px 10px; border-bottom:1px solid #e2e8f0; text-align:left; vertical-align:top; }
+    th { background:#edf3f9; color:var(--navy); }
+    .status { display:inline-block; padding:5px 8px; border-radius:20px; font-size:.82rem; font-weight:700; }
+    .ok { color:#166534; background:#dcfce7; }
+    .no { color:#991b1b; background:#fee2e2; }
+    .message { padding:12px 14px; border-radius:8px; margin-bottom:15px; }
+    .success { background:#dcfce7; color:#166534; }
+    .error { background:#fee2e2; color:#991b1b; overflow-wrap:anywhere; }
+    .empty { color:#64748b; text-align:center; padding:24px; }
+    @media(max-width:650px) { .form-grid,.summary { grid-template-columns:1fr; } .panel { padding:17px; } }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Sistema Académico ESPOCH</h1>
+  <p>Registro, evaluación y seguimiento del rendimiento estudiantil</p>
+</header>
+<main>
+  <section class="panel">
+    <h2>Registrar estudiante</h2>
+    {% if error %}<div class="message error"><strong>No se pudo cargar el sistema:</strong> {{ error }}<br>Verifique las variables de entorno de Turso en Render.</div>{% endif %}
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="message {{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+    <form method="POST" action="/">
+      <div class="form-grid">
+        <div>
+          <label for="nombre">Nombre y apellido</label>
+          <input id="nombre" name="nombre" type="text" maxlength="120" required placeholder="Ingrese el nombre completo">
+        </div>
+        <div>
+          <label for="medio_ciclo">Nota de medio ciclo (0 a 10)</label>
+          <input id="medio_ciclo" name="medio_ciclo" type="number" min="0" max="10" step="0.01" required>
+        </div>
+        <div>
+          <label for="fin_ciclo">Nota de fin de ciclo (0 a 10)</label>
+          <input id="fin_ciclo" name="fin_ciclo" type="number" min="0" max="10" step="0.01" required>
+        </div>
+        <div>
+          <label for="asistencia">Asistencia (0 a 100%)</label>
+          <input id="asistencia" name="asistencia" type="number" min="0" max="100" step="0.01" required>
+        </div>
+        <div>
+          <label for="recuperacion">Nota de recuperación (si corresponde)</label>
+          <input id="recuperacion" name="recuperacion" type="number" min="0" max="10" step="0.01" placeholder="Solo si el promedio es de 4 a menos de 7">
+        </div>
+      </div>
+      <p class="hint">La recuperación se solicita cuando la asistencia es al menos 75% y el promedio está entre 4 y menos de 7.</p>
+      <button type="submit">Guardar estudiante</button>
+    </form>
+  </section>
 
-app = Flask(__name__)
-app.secret_key = os.environ.get("FLASK_SECRET_KEY", "cambia-esta-clave-en-render")
+  <section class="summary">
+    <div class="stat"><span>Total de estudiantes</span><strong>{{ total }}</strong></div>
+    <div class="stat"><span>Estudiantes aprobados</span><strong>{{ aprobados }}</strong></div>
+    <div class="stat"><span>Estudiantes reprobados</span><strong>{{ reprobados }}</strong></div>
+  </section>
 
-DATABASE_URL = os.environ.get("TURSO_DATABASE_URL")
-AUTH_TOKEN = os.environ.get("TURSO_AUTH_TOKEN")
+  <section class="panel">
+    <h2>Todos los estudiantes registrados</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Nombre</th><th>Medio ciclo</th><th>Fin de ciclo</th>
+            <th>Asistencia</th><th>Recuperación</th><th>Promedio</th>
+            <th>Resultado</th><th>Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for e in estudiantes %}
+          <tr>
+            <td>{{ e.nombre }}</td>
+            <td>{{ "%.2f"|format(e.medio_ciclo) }}</td>
+            <td>{{ "%.2f"|format(e.fin_ciclo) }}</td>
+            <td>{{ "%.2f"|format(e.asistencia) }}%</td>
+            <td>{% if e.recuperacion is not none %}{{ "%.2f"|format(e.recuperacion) }}{% else %}—{% endif %}</td>
+            <td>{{ "%.2f"|format(e.promedio) }}</td>
+            <td>{{ e.resultado }}</td>
+            <td>{% if e.aprobado == 1 %}<span class="status ok">Aprobado</span>{% else %}<span class="status no">Reprobado</span>{% endif %}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="8" class="empty">Todavía no hay estudiantes registrados.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</body>
+</html>
 
-
-def get_connection():
-    if not DATABASE_URL or not AUTH_TOKEN:
-        raise RuntimeError(
-            "Faltan las variables TURSO_DATABASE_URL y TURSO_AUTH_TOKEN."
-        )
-    return libsql.connect(DATABASE_URL, auth_token=AUTH_TOKEN)
-
-
-def init_db():
-    conn = get_connection()
-    try:
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS estudiantes (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                nombre TEXT NOT NULL,
-                medio_ciclo REAL NOT NULL,
-                fin_ciclo REAL NOT NULL,
-                asistencia REAL NOT NULL,
-                recuperacion REAL,
-                promedio REAL NOT NULL,
-                resultado TEXT NOT NULL,
-                aprobado INTEGER NOT NULL,
-                creado_en TEXT DEFAULT CURRENT_TIMESTAMP
-            )
-        """)
-        conn.commit()
-    finally:
-        conn.close()
-
-
-def evaluar_estudiante(nombre, medio, fin, asistencia, recuperacion):
-    if asistencia < 75:
-        return None, "El estudiante reprueba por faltas", 0
-
-    promedio = (medio + fin) / 2
-
-    if promedio < 4:
-        return promedio, "El estudiante reprueba por notas", 0
-    if promedio >= 7:
-        return promedio, "El estudiante aprueba con las notas de medio ciclo y fin de ciclo", 1
-
-    if recuperacion is None:
-        raise ValueError("Debe ingresar la nota de recuperación cuando el promedio está entre 4 y menos de 7.")
-
-    if recuperacion >= 7:
-        return promedio, "El estudiante aprueba con el examen de recuperación", 1
-    return promedio, "El estudiante reprueba por notas con examen de recuperación", 0
-
-
-@app.route("/", methods=["GET", "POST"])
-def index():
-    try:
-        init_db()
-        if request.method == "POST":
-            nombre = request.form.get("nombre", "").strip()
-            if not nombre:
-                raise ValueError("Ingrese el nombre y apellido del estudiante.")
-
-            try:
-                medio = float(request.form.get("medio_ciclo", ""))
-                fin = float(request.form.get("fin_ciclo", ""))
-                asistencia = float(request.form.get("asistencia", ""))
-                rec_text = request.form.get("recuperacion", "").strip()
-                recuperacion = float(rec_text) if rec_text else None
-            except ValueError:
-                raise ValueError("Revise las notas y la asistencia: deben ser números válidos.")
-
-            if not (0 <= medio <= 10 and 0 <= fin <= 10):
-                raise ValueError("Las notas de medio ciclo y fin de ciclo deben estar entre 0 y 10.")
-            if not (0 <= asistencia <= 100):
-                raise ValueError("La asistencia debe estar entre 0 y 100.")
-            if recuperacion is not None and not (0 <= recuperacion <= 10):
-                raise ValueError("La nota de recuperación debe estar entre 0 y 10.")
-
-            promedio, resultado, aprobado = evaluar_estudiante(
-                nombre, medio, fin, asistencia, recuperacion
-            )
-
-            # Para estudiantes que reprueban por faltas, se conserva un promedio informativo.
-            if promedio is None:
-                promedio = (medio + fin) / 2
-
-            conn = get_connection()
-            try:
-                conn.execute("""
-                    INSERT INTO estudiantes
-                    (nombre, medio_ciclo, fin_ciclo, asistencia, recuperacion,
-                     promedio, resultado, aprobado)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """, (nombre, medio, fin, asistencia, recuperacion,
-                      promedio, resultado, aprobado))
-                conn.commit()
-            finally:
-                conn.close()
-
-            flash("Estudiante guardado correctamente en Turso.", "success")
-            return redirect(url_for("index"))
-
-        conn = get_connection()
-        try:
-            rows = conn.execute("""
-                SELECT id, nombre, medio_ciclo, fin_ciclo, asistencia,
-                       recuperacion, promedio, resultado, aprobado, creado_en
-                FROM estudiantes
-                ORDER BY id DESC
-            """).fetchall()
-        finally:
-            conn.close()
-
-        estudiantes = [
-            {
-                "id": r[0], "nombre": r[1], "medio_ciclo": r[2],
-                "fin_ciclo": r[3], "asistencia": r[4], "recuperacion": r[5],
-                "promedio": r[6], "resultado": r[7], "aprobado": r[8],
-                "creado_en": r[9]
-            }
-            for r in rows
-        ]
-        total = len(estudiantes)
-        aprobados = sum(1 for e in estudiantes if e["aprobado"] == 1)
-        reprobados = total - aprobados
-
-        return render_template(
-            "index.html", estudiantes=estudiantes, total=total,
-            aprobados=aprobados, reprobados=reprobados
-        )
-    except (RuntimeError, Exception) as exc:
-        # El mensaje ayuda a diagnosticar errores de configuración en la instalación.
-        return render_template(
-            "index.html", estudiantes=[], total=0, aprobados=0, reprobados=0,
-            error=str(exc)
-        ), 500
-
-
-if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 5000))
-    app.run(host="0.0.0.0", port=port, debug=False)
