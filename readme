@@ -1,0 +1,16 @@
+# Sistema Académico ESPOCH
+
+## Variables de entorno necesarias
+
+Configura estas variables en Render (Environment):
+
+- `TURSO_DATABASE_URL`: URL que comienza con `libsql://`
+- `TURSO_AUTH_TOKEN`: token nuevo de Turso (no lo publiques ni lo guardes en GitHub)
+- `FLASK_SECRET_KEY`: cadena aleatoria privada para Flask
+
+## Render
+
+- Build Command: `pip install -r requirements.txt`
+- Start Command: `gunicorn app:app`
+
+La aplicación lee el puerto de `PORT` cuando se ejecuta directamente. Gunicorn gestiona el puerto de Render automáticamente.
