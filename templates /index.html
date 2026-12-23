@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistema Académico ESPOCH</title>
+  <style>
+    :root { --navy:#17365d; --blue:#245b91; --bg:#f3f6fa; --ink:#233044; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Arial, sans-serif; background:var(--bg); color:var(--ink); }
+    header { background:linear-gradient(120deg,var(--navy),var(--blue)); color:white; padding:28px 18px; text-align:center; }
+    header h1 { margin:0 0 8px; font-size:clamp(1.5rem,4vw,2.2rem); }
+    header p { margin:0; opacity:.9; }
+    main { width:min(1100px,94%); margin:26px auto 50px; }
+    .panel { background:white; padding:22px; border-radius:14px; box-shadow:0 5px 20px #17365d12; margin-bottom:22px; }
+    h2 { color:var(--navy); margin-top:0; }
+    .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:15px; }
+    label { display:block; font-weight:600; margin-bottom:6px; }
+    input { width:100%; padding:11px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:1rem; }
+    input:focus { outline:2px solid #9bc4ed; border-color:var(--blue); }
+    button { margin-top:18px; padding:12px 20px; border:0; border-radius:8px; background:var(--blue); color:white; font-weight:700; cursor:pointer; }
+    button:hover { background:var(--navy); }
+    .hint { color:#64748b; font-size:.9rem; margin:12px 0 0; }
+    .summary { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:22px; }
+    .stat { background:white; border-radius:12px; padding:18px; box-shadow:0 5px 20px #17365d12; }
+    .stat span { display:block; color:#64748b; font-size:.9rem; }
+    .stat strong { display:block; font-size:1.8rem; margin-top:5px; color:var(--navy); }
+    .table-wrap { overflow-x:auto; }
+    table { border-collapse:collapse; width:100%; min-width:850px; }
+    th,td { padding:11px 10px; border-bottom:1px solid #e2e8f0; text-align:left; vertical-align:top; }
+    th { background:#edf3f9; color:var(--navy); }
+    .status { display:inline-block; padding:5px 8px; border-radius:20px; font-size:.82rem; font-weight:700; }
+    .ok { color:#166534; background:#dcfce7; }
+    .no { color:#991b1b; background:#fee2e2; }
+    .message { padding:12px 14px; border-radius:8px; margin-bottom:15px; }
+    .success { background:#dcfce7; color:#166534; }
+    .error { background:#fee2e2; color:#991b1b; overflow-wrap:anywhere; }
+    .empty { color:#64748b; text-align:center; padding:24px; }
+    @media(max-width:650px) { .form-grid,.summary { grid-template-columns:1fr; } .panel { padding:17px; } }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Sistema Académico ESPOCH</h1>
+  <p>Registro, evaluación y seguimiento del rendimiento estudiantil</p>
+</header>
+<main>
+  <section class="panel">
+    <h2>Registrar estudiante</h2>
+    {% if error %}<div class="message error"><strong>No se pudo cargar el sistema:</strong> {{ error }}<br>Verifique las variables de entorno de Turso en Render.</div>{% endif %}
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="message {{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+    <form method="POST" action="/">
+      <div class="form-grid">
+        <div>
+          <label for="nombre">Nombre y apellido</label>
+          <input id="nombre" name="nombre" type="text" maxlength="120" required placeholder="Ingrese el nombre completo">
+        </div>
+        <div>
+          <label for="medio_ciclo">Nota de medio ciclo (0 a 10)</label>
+          <input id="medio_ciclo" name="medio_ciclo" type="number" min="0" max="10" step="0.01" required>
+        </div>
+        <div>
+          <label for="fin_ciclo">Nota de fin de ciclo (0 a 10)</label>
+          <input id="fin_ciclo" name="fin_ciclo" type="number" min="0" max="10" step="0.01" required>
+        </div>
+        <div>
+          <label for="asistencia">Asistencia (0 a 100%)</label>
+          <input id="asistencia" name="asistencia" type="number" min="0" max="100" step="0.01" required>
+        </div>
+        <div>
+          <label for="recuperacion">Nota de recuperación (si corresponde)</label>
+          <input id="recuperacion" name="recuperacion" type="number" min="0" max="10" step="0.01" placeholder="Solo si el promedio es de 4 a menos de 7">
+        </div>
+      </div>
+      <p class="hint">La recuperación se solicita cuando la asistencia es al menos 75% y el promedio está entre 4 y menos de 7.</p>
+      <button type="submit">Guardar estudiante</button>
+    </form>
+  </section>
+
+  <section class="summary">
+    <div class="stat"><span>Total de estudiantes</span><strong>{{ total }}</strong></div>
+    <div class="stat"><span>Estudiantes aprobados</span><strong>{{ aprobados }}</strong></div>
+    <div class="stat"><span>Estudiantes reprobados</span><strong>{{ reprobados }}</strong></div>
+  </section>
+
+  <section class="panel">
+    <h2>Todos los estudiantes registrados</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Nombre</th><th>Medio ciclo</th><th>Fin de ciclo</th>
+            <th>Asistencia</th><th>Recuperación</th><th>Promedio</th>
+            <th>Resultado</th><th>Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for e in estudiantes %}
+          <tr>
+            <td>{{ e.nombre }}</td>
+            <td>{{ "%.2f"|format(e.medio_ciclo) }}</td>
+            <td>{{ "%.2f"|format(e.fin_ciclo) }}</td>
+            <td>{{ "%.2f"|format(e.asistencia) }}%</td>
+            <td>{% if e.recuperacion is not none %}{{ "%.2f"|format(e.recuperacion) }}{% else %}—{% endif %}</td>
+            <td>{{ "%.2f"|format(e.promedio) }}</td>
+            <td>{{ e.resultado }}</td>
+            <td>{% if e.aprobado == 1 %}<span class="status ok">Aprobado</span>{% else %}<span class="status no">Reprobado</span>{% endif %}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="8" class="empty">Todavía no hay estudiantes registrados.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</body>
+</html>
