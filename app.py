@@ -1,9 +1,13 @@
+
 import os
 from flask import Flask, render_template, request, redirect, url_for, flash
 import libsql
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("FLASK_SECRET_KEY", "clave-sistema-academico")
+app.secret_key = os.environ.get(
+    "FLASK_SECRET_KEY",
+    "cambia-esta-clave-en-render"
+)
 
 DATABASE_URL = os.environ.get("TURSO_DATABASE_URL")
 AUTH_TOKEN = os.environ.get("TURSO_AUTH_TOKEN")
@@ -11,15 +15,17 @@ AUTH_TOKEN = os.environ.get("TURSO_AUTH_TOKEN")
 
 def get_connection():
     if not DATABASE_URL or not AUTH_TOKEN:
-        raise RuntimeError("Faltan las variables de conexión de Turso.")
+        raise RuntimeError(
+            "Faltan las variables TURSO_DATABASE_URL y TURSO_AUTH_TOKEN."
+        )
 
     return libsql.connect(
-        database=DATABASE_URL,
+        DATABASE_URL,
         auth_token=AUTH_TOKEN
     )
 
 
-def initialize_database():
+def init_db():
     conn = get_connection()
 
     try:
@@ -27,14 +33,14 @@ def initialize_database():
             CREATE TABLE IF NOT EXISTS estudiantes (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 nombre TEXT NOT NULL,
-                apellido TEXT NOT NULL,
-                nota_mc REAL NOT NULL,
-                nota_fc REAL NOT NULL,
+                medio_ciclo REAL NOT NULL,
+                fin_ciclo REAL NOT NULL,
                 asistencia REAL NOT NULL,
-                promedio_ciclo REAL NOT NULL,
-                nota_recuperacion REAL,
-                promedio_recuperacion REAL,
-                estado TEXT NOT NULL
+                recuperacion REAL,
+                promedio REAL NOT NULL,
+                resultado TEXT NOT NULL,
+                aprobado INTEGER NOT NULL,
+                creado_en TEXT DEFAULT CURRENT_TIMESTAMP
             )
         """)
         conn.commit()
@@ -42,186 +48,174 @@ def initialize_database():
         conn.close()
 
 
-def obtener_estudiantes():
-    conn = get_connection()
+def evaluar_estudiante(nombre, medio, fin, asistencia, recuperacion):
 
-    try:
-        resultado = conn.execute("""
-            SELECT * FROM estudiantes ORDER BY id DESC
-        """)
+    promedio = (medio + fin) / 2
 
-        columnas = [
-            "id", "nombre", "apellido", "nota_mc",
-            "nota_fc", "asistencia", "promedio_ciclo",
-            "nota_recuperacion", "promedio_recuperacion",
-            "estado"
-        ]
+    if asistencia < 75:
+        return promedio, "El estudiante reprueba por faltas", 0
 
-        return [
-            dict(zip(columnas, fila))
-            for fila in resultado.fetchall()
-        ]
+    if promedio < 4:
+        return promedio, "El estudiante reprueba por notas", 0
 
-    finally:
-        conn.close()
+    if promedio >= 7:
+        return promedio, "El estudiante aprueba con las notas de medio ciclo y fin de ciclo", 1
 
+    if recuperacion is None:
+        raise ValueError(
+            "Debe ingresar la nota de recuperación cuando el promedio está entre 4 y menos de 7."
+        )
 
-def guardar_estudiante(datos):
-    conn = get_connection()
+    promedio_recuperacion = (promedio + recuperacion) / 2
 
-    try:
-        conn.execute("""
-            INSERT INTO estudiantes (
-                nombre, apellido, nota_mc, nota_fc,
-                asistencia, promedio_ciclo,
-                nota_recuperacion, promedio_recuperacion,
-                estado
-            )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            datos["nombre"],
-            datos["apellido"],
-            datos["nota_mc"],
-            datos["nota_fc"],
-            datos["asistencia"],
-            datos["promedio_ciclo"],
-            datos["nota_recuperacion"],
-            datos["promedio_recuperacion"],
-            datos["estado"]
-        ))
+    if promedio_recuperacion >= 7:
+        return promedio_recuperacion, "El estudiante aprueba con el examen de recuperación", 1
 
-        conn.commit()
-
-    finally:
-        conn.close()
+    return promedio_recuperacion, "El estudiante reprueba por notas con examen de recuperación", 0
 
 
-@app.route("/")
+@app.route("/", methods=["GET", "POST"])
 def index():
+
     try:
-        initialize_database()
-        estudiantes = obtener_estudiantes()
+        init_db()
 
+        if request.method == "POST":
+
+            nombre = request.form.get("nombre", "").strip()
+
+            if not nombre:
+                raise ValueError(
+                    "Ingrese el nombre y apellido del estudiante."
+                )
+
+            try:
+                medio = float(request.form.get("medio_ciclo", ""))
+                fin = float(request.form.get("fin_ciclo", ""))
+                asistencia = float(request.form.get("asistencia", ""))
+
+                rec_text = request.form.get("recuperacion", "").strip()
+                recuperacion = float(rec_text) if rec_text else None
+
+            except ValueError:
+                raise ValueError(
+                    "Revise las notas y la asistencia: deben ser números válidos."
+                )
+
+            if not (0 <= medio <= 10 and 0 <= fin <= 10):
+                raise ValueError(
+                    "Las notas de medio ciclo y fin de ciclo deben estar entre 0 y 10."
+                )
+
+            if not (0 <= asistencia <= 100):
+                raise ValueError(
+                    "La asistencia debe estar entre 0 y 100."
+                )
+
+            if recuperacion is not None and not (0 <= recuperacion <= 10):
+                raise ValueError(
+                    "La nota de recuperación debe estar entre 0 y 10."
+                )
+
+            promedio, resultado, aprobado = evaluar_estudiante(
+                nombre,
+                medio,
+                fin,
+                asistencia,
+                recuperacion
+            )
+
+            conn = get_connection()
+
+            try:
+                conn.execute("""
+                    INSERT INTO estudiantes
+                    (nombre, medio_ciclo, fin_ciclo, asistencia,
+                     recuperacion, promedio, resultado, aprobado)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """, (
+                    nombre,
+                    medio,
+                    fin,
+                    asistencia,
+                    recuperacion,
+                    promedio,
+                    resultado,
+                    aprobado
+                ))
+
+                conn.commit()
+
+            finally:
+                conn.close()
+
+            flash(
+                "Estudiante guardado correctamente en Turso.",
+                "success"
+            )
+
+            return redirect(url_for("index"))
+
+        conn = get_connection()
+
+        try:
+            rows = conn.execute("""
+                SELECT id, nombre, medio_ciclo, fin_ciclo,
+                       asistencia, recuperacion, promedio,
+                       resultado, aprobado, creado_en
+                FROM estudiantes
+                ORDER BY id DESC
+            """).fetchall()
+
+        finally:
+            conn.close()
+
+        estudiantes = [
+            {
+                "id": r[0],
+                "nombre": r[1],
+                "medio_ciclo": r[2],
+                "fin_ciclo": r[3],
+                "asistencia": r[4],
+                "recuperacion": r[5],
+                "promedio": r[6],
+                "resultado": r[7],
+                "aprobado": r[8],
+                "creado_en": r[9]
+            }
+            for r in rows
+        ]
+
+        total = len(estudiantes)
         aprobados = sum(
-            1 for e in estudiantes
-            if e["estado"].startswith("Aprobado")
+            1 for e in estudiantes if e["aprobado"] == 1
         )
-
-        reprobados = sum(
-            1 for e in estudiantes
-            if e["estado"].startswith("Reprobado")
-        )
+        reprobados = total - aprobados
 
         return render_template(
             "index.html",
             estudiantes=estudiantes,
-            total=len(estudiantes),
+            total=total,
             aprobados=aprobados,
             reprobados=reprobados
         )
 
-    except Exception as error:
+    except Exception as exc:
+
         return render_template(
             "index.html",
             estudiantes=[],
             total=0,
             aprobados=0,
             reprobados=0,
-            error=str(error)
-        )
-
-
-@app.route("/agregar", methods=["POST"])
-def agregar():
-
-    try:
-        nombre = request.form.get("nombre", "").strip()
-        apellido = request.form.get("apellido", "").strip()
-
-        nota_mc = float(request.form.get("nota_mc", ""))
-        nota_fc = float(request.form.get("nota_fc", ""))
-        asistencia = float(request.form.get("asistencia", ""))
-
-        if not nombre or not apellido:
-            raise ValueError("Ingresa el nombre y apellido.")
-
-        if not (0 <= nota_mc <= 10 and 0 <= nota_fc <= 10):
-            raise ValueError("Las notas deben estar entre 0 y 10.")
-
-        if not 0 <= asistencia <= 100:
-            raise ValueError("La asistencia debe estar entre 0 y 100.")
-
-        promedio_ciclo = (nota_mc + nota_fc) / 2
-
-        nota_recuperacion = None
-        promedio_recuperacion = None
-
-        if asistencia < 75:
-            estado = "Reprobado por faltas"
-
-        elif promedio_ciclo < 4:
-            estado = "Reprobado por notas"
-
-        elif promedio_ciclo >= 7:
-            estado = "Aprobado"
-
-        else:
-            valor_rec = request.form.get(
-                "nota_recuperacion", ""
-            ).strip()
-
-            if valor_rec == "":
-                raise ValueError(
-                    "Debes ingresar la nota de recuperación."
-                )
-
-            nota_recuperacion = float(valor_rec)
-
-            if not 0 <= nota_recuperacion <= 10:
-                raise ValueError(
-                    "La recuperación debe estar entre 0 y 10."
-                )
-
-            promedio_recuperacion = (
-                promedio_ciclo + nota_recuperacion
-            ) / 2
-
-            if promedio_recuperacion >= 7:
-                estado = "Aprobado con recuperación"
-            else:
-                estado = "Reprobado con recuperación"
-
-        datos = {
-            "nombre": nombre,
-            "apellido": apellido,
-            "nota_mc": nota_mc,
-            "nota_fc": nota_fc,
-            "asistencia": asistencia,
-            "promedio_ciclo": promedio_ciclo,
-            "nota_recuperacion": nota_recuperacion,
-            "promedio_recuperacion": promedio_recuperacion,
-            "estado": estado
-        }
-
-        guardar_estudiante(datos)
-
-        flash(
-            "Estudiante guardado correctamente.",
-            "success"
-        )
-
-    except ValueError as error:
-        flash(str(error), "error")
-
-    except Exception as error:
-        flash(
-            f"Error al guardar: {error}",
-            "error"
-        )
-
-    return redirect(url_for("index"))
+            error=str(exc)
+        ), 500
 
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
-    app.run(host="0.0.0.0", port=port)
+    app.run(
+        host="0.0.0.0",
+        port=port,
+        debug=False
+    )
